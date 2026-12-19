@@ -1,11 +1,23 @@
-async function start(){const site=await fetch('catalog.json',{cache:'no-store'}).then(r=>r.json()); const $=s=>document.querySelector(s), main=$('main'), nav=$('nav')
+async function source(){
+ if(parent===window||location.search!=='?preview=1')return fetch('/api/catalog').then(r=>r.json())
+ return new Promise(resolve=>window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==parent||!e.data?.preview)return
+ const c=e.data.preview
+ for(const k of ['products','music','pages','sections','posts'])c[k]=c[k].filter(x=>!x.hidden)
+ resolve(c)
+ }))
+}
+async function start(){const site=await source(); const $=s=>document.querySelector(s), main=$('main'), nav=$('nav')
 const routes={home:'Home',store:'Store',music:'Music',free:'Free Downloads',about:'About',content:'Content',contact:'Contact'}
 const policies={faq:'FAQ',privacy:'Privacy Policy',terms:'Terms of Service',refund:'Refund Policy',license:'Sample Licensing'}
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const links=obj=>Object.entries(obj||{}).filter(([k,v])=>/^https:\/\//.test(v)).map(([k,v])=>'<a href="'+esc(v)+'">'+esc(k)+' ↗</a>').join(' ')
 const menuLinks=obj=>Object.entries(obj).map(([k,v])=>'<a href="#'+k+'">'+v+'</a>').join('')
 brand.textContent=site.artist
-nav.innerHTML=menuLinks(routes)
+const block=x=>'<article class="story"><h2>'+esc(x.title)+'</h2>'+(x.image?'<img src="'+esc(x.image)+'" alt="">':'')+'<p>'+esc(x.body)+'</p>'+(x.url?links({[x.label||'Open']:x.url}):'')+'</article>'
+for(let x of site.pages)routes['page-'+x.id]=x.title
+for(let m of site.menu)if(Object.hasOwn(routes,m.key))routes[m.key]=m.title
+nav.innerHTML=site.menu.filter(m=>!m.hidden).map(m=>'<a href="#'+esc(m.key)+'">'+esc(m.title)+'</a>').join('')+site.pages.map(x=>'<a href="#page-'+esc(x.id)+'">'+esc(x.title)+'</a>').join('')+'<a href="/account">Account</a>'
 $('footer').innerHTML='<b>© '+esc(site.artist)+'</b>'+menuLinks({contact:'Contact',...policies})+links(site.social)
 menu.onclick=()=>menu.setAttribute('aria-expanded',nav.classList.toggle('open'))
 const all=[...site.products,...site.music],paid=site.products.filter(x=>!x.free)
@@ -13,7 +25,12 @@ const play=x=>x?.audio?'<button class="play" aria-label="Play '+esc(x.title)+'" 
 const cover=x=>'<img loading="lazy" src="'+esc(x.cover||'0.png')+'" alt="">'
 const card=x=>'<article><div class="cover"><a href="#product/'+esc(x.id)+'" aria-label="View '+esc(x.title)+'">'+cover(x)+(x.demo?'<b>'+esc(x.title)+'</b><small>GreatC　 /　 CONCEPT</small>':'')+'</a>'+play(x)+'</div><h3><a href="#product/'+esc(x.id)+'">'+esc(x.title)+'</a><span>'+esc(x.demo?'Demo':x.free?'Free':x.price)+'</span></h3>'+esc(x.category)+'</article>'
 const grid=xs=>'<div class="grid">'+(xs.map(card).join('')||'Nothing published yet.')+'</div>'
-const songs=xs=>xs.map(x=>'<div class="song">'+cover(x)+play(x)+'<strong>'+esc(x.title)+'</strong> '+esc(x.demo?'Test audio':x.date)+'<div class="streams">'+links(x.links)+'</div>'+'</div>').join('')||'No releases yet.'
+function stream(x){
+ let href=x.links?.SoundCloud
+ if(!/^https:\/\/soundcloud\.com\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+/.test(href))return ''
+ return '<button data-sc="'+esc(href)+'">Load SoundCloud player</button>'
+}
+const songs=xs=>xs.map(x=>'<div class="song">'+cover(x)+play(x)+'<strong>'+esc(x.title)+'</strong> '+esc(x.demo?'Test audio':x.date)+'<div class="streams">'+links(x.links)+stream(x)+'</div>'+'</div>').join('')||'No releases yet.'
 const heading=(s,path,label)=>'<div class="heading"><h2>'+esc(s)+'</h2>'+(path?'<a href="#'+path+'">'+label+' ↗</a>':'')+'</div>'
 const draft=site.draft?'<small class="draft">Design preview　/　Sample content only</small>':''
 function detail(x){
@@ -29,7 +46,7 @@ function render(){
  nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a.hash==='#'+(page==='product'?'store':page)))
  if(page==='home'){
  let m=site.music[0]
- html='<div class="hero"><div><small><i></i>'+esc(site.genre)+' music　 /　 Producer & DJ</small><h1>'+esc(site.artist)+'</h1><div class="actions"><a class="btn" href="#store">Explore store　↗</a><a href="#music">Music　→</a></div></div><div class="bottom">'+draft+(m?'<div class="mini">'+play(m)+'<div><small>'+(m.demo?'Test preview':'Latest release')+'</small><b>'+esc(m.title)+'</b></div></div>':'')+'</div></div><section>'+heading('Featured sounds','store','View store')+grid(paid.slice(0,3))+heading('Music','music','All music')+songs(site.music.slice(0,1))+heading('Free downloads','free','View all')+grid(site.products.filter(x=>x.free).slice(0,3))+heading(site.artist,'about','About the artist')+'</section>'
+ html='<div class="hero"><div><small><i></i>'+esc(site.genre)+' music　 /　 Producer & DJ</small><h1>'+esc(site.artist)+'</h1><div class="actions"><a class="btn" href="#store">Explore store　↗</a><a href="#music">Music　→</a></div></div><div class="bottom">'+draft+(m?'<div class="mini">'+play(m)+'<div><small>'+(m.demo?'Test preview':'Latest release')+'</small><b>'+esc(m.title)+'</b></div></div>':'')+'</div></div><section>'+site.sections.map(block).join('')+heading('Featured sounds','store','View store')+grid(paid.slice(0,3))+heading('Music','music','All music')+songs(site.music.slice(0,1))+heading('Free downloads','free','View all')+grid(site.products.filter(x=>x.free).slice(0,3))+heading(site.artist,'about','About the artist')+'</section>'
  }else{
  if(page==='store'){
  let cats=['All Products',...new Set([...site.categories,...paid.map(x=>x.category)])]
@@ -39,7 +56,8 @@ function render(){
  else if(page==='product')html=detail(x)
  else if(page==='about')html=(site.photo?'<img class="portrait" src="'+esc(site.photo)+'" alt="Artist">':'')+'<p>'+esc(site.bio||site.artist+' · EDM producer & DJ')+'</p>'
  else if(page==='contact')html='<p>Bookings, collaborations, remixes & business inquiries</p>'+(site.email?'<a href="mailto:'+esc(site.email)+'">'+esc(site.email)+'</a>':'Contact details coming soon.')+links(site.social)
- else if(page==='content')html=links(site.content)||'Studio videos and tutorials coming soon.'
+ else if(page.startsWith('page-'))html=block(site.pages.find(x=>'page-'+x.id===page))
+ else if(page==='content')html=site.posts.map(block).join('')+links(site.content)||'Studio videos and tutorials coming soon.'
  else html='<p>'+esc(site.policies[page]||'Pending artist review. No terms published yet.')+'</p>'
  html='<section>'+draft+(page==='product'?'':'<h1>'+esc(title)+'</h1>')+html+'</section>'
  }
@@ -48,6 +66,7 @@ function render(){
  main.querySelectorAll('.filters button').forEach(v=>v.setAttribute('aria-pressed',v===b))
  $('#items').innerHTML=grid(paid.filter(x=>!i||x.category===b.textContent));sync()
  })
+ if(page==='home'&&/^https:\/\//.test(site.banner)){let bg=document.createElement('img');bg.className='banner';bg.src=site.banner;bg.alt='';document.querySelector('.hero').prepend(bg)}
  sync();window.scrollTo(0,0)
 }
 const audio=new Audio(),bar=$('aside'),canvas=$('canvas'),ctx=canvas.getContext('2d')
@@ -75,14 +94,14 @@ async function waveform(i){
  draw()
  }catch{}
 }
-function listen(i){
+function listen(i){main.querySelectorAll('iframe').forEach(f=>f.remove());
  if(i<0)return
  if(i!==current){audio.pause();current=i;audio.src=all[i].audio;peaks=[];waveform(i)}
  else if(!audio.paused){audio.pause();return}
  track.textContent=all[i].title;bar.hidden=false
  audio.play().catch(e=>{if(e.name!=='AbortError')track.textContent='Audio unavailable'})
 }
-main.onclick=e=>{let b=e.target.closest('[data-play]');if(b)listen(+b.dataset.play)}
+main.onclick=e=>{if(e.target.dataset.sc){audio.pause();let f=document.createElement('iframe');f.src='https://w.soundcloud.com/player/?auto_play=false&url='+encodeURIComponent(e.target.dataset.sc);f.title='SoundCloud';e.target.replaceWith(f);return}let b=e.target.closest('[data-play]');if(b)listen(+b.dataset.play)}
 toggle.onclick=()=>listen(current)
 audio.onpause=audio.onplay=audio.onended=sync
 audio.ontimeupdate=audio.onloadedmetadata=draw

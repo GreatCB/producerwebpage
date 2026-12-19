@@ -129,5 +129,38 @@
     "MIDI Packs",
     "Project Files",
     "Bundles"
+  ],
+  "pages": [],
+  "posts": [],
+  "sections": [],
+  "menu": [
+    {
+      "key": "home",
+      "title": "Home"
+    },
+    {
+      "key": "store",
+      "title": "Store"
+    },
+    {
+      "key": "music",
+      "title": "Music"
+    },
+    {
+      "key": "free",
+      "title": "Free Downloads"
+    },
+    {
+      "key": "about",
+      "title": "About"
+    },
+    {
+      "key": "content",
+      "title": "Blog"
+    },
+    {
+      "key": "contact",
+      "title": "Contact"
+    }
   ]
 }
