@@ -15,7 +15,13 @@ function validate(s){
  walk(s)
  check(obj(s)&&str(s.artist)&&s.artist.trim()&&array(s.categories)&&s.categories.every(str)&&array(s.products)&&array(s.music)&&array(s.pages)&&array(s.posts)&&array(s.sections))
  for(const x of [s.social,s.content,...s.music.map(m=>m.links)])check(obj(x)&&Object.values(x).every(v=>str(v)&&url(v)))
- check(obj(s.policies)&&typeof s.draft==='boolean')
+ check(obj(s.policies)&&typeof s.draft==='boolean'&&array(s.menu))
+ check(s.menu.every(m=>obj(m)&&['home','store','free','music','about','contact','content'].includes(m.key)&&str(m.title)&&m.title.trim()))
+ check(new Set(s.menu.map(m=>m.key)).size===s.menu.length)
+ for(const key of ['email','bio','photo','banner','genre'])if(s[key])check(str(s[key]))
+ if(s.banner)check(url(s.banner))
+ if(s.photo)check(url(s.photo)||/^[\w-]+\.(png|jpg|jpeg|webp)$/i.test(s.photo))
+ if(!s.draft)check(![...s.products,...s.music].some(x=>x.demo&&!x.hidden))
  for(const x of [...s.products,...s.music,...s.pages,...s.posts,...s.sections]){
  check(obj(x)&&str(x.title)&&x.title.trim())
  for(const k of ['audio','cover','image'])if(x[k])check(str(x[k])&&(url(x[k])||/^[\w-]+\.(png|jpg|jpeg|webp|mp3|wav)$/i.test(x[k])))
@@ -47,6 +53,7 @@ async function owner(req,env){
 }
 async function handle(req,env){
  let u=new URL(req.url),p=u.pathname,db=env.DB
+ if(['/test.mjs','/schema.sql','/_worker.js'].includes(p))return reply({},404)
  const asset=async path=>env.ASSETS.fetch(new Request(new URL(path,u)))
  if(p==='/api/config')return reply({projectId:project,authDomain:project+'.firebaseapp.com',apiKey:env.FIREBASE_WEB_KEY||''})
  if(p==='/api/catalog'||p==='/catalog.json'){

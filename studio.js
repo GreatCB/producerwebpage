@@ -70,8 +70,30 @@ async function show(name){
  field(main,site,'draft','시안 표시','checkbox');for(let k of ['SoundCloud','Instagram','Spotify','YouTube','TikTok','Reddit','Apple Music'])field(main,site.social,k,k)
  }
  if(name==='미리보기'){
+ el(main,'p','홈에서 아티스트 이름, 추가한 섹션 제목·본문을 눌러 수정합니다. 섹션 이미지를 누르면 새 주소를 입력할 수 있습니다.')
  let row=el(main,'section'),f=el(main,'iframe');f.title='비공개 미리보기';f.src='/?preview=1';f.width='100%'
- f.onload=()=>f.contentWindow.postMessage({preview:site},location.origin)
+ f.onload=()=>{
+ const doc=f.contentDocument
+ const watch=new MutationObserver(()=>{
+ if(!doc.querySelector('.hero'))return
+ function editable(e,obj,k){
+ if(!e||e.dataset.edited)return
+ e.dataset.edited='yes';e.contentEditable='plaintext-only';e.title='클릭하여 수정'
+ e.onfocus=checkpoint
+ e.oninput=()=>{obj[k]=e.innerText;say('저장 전')}
+ }
+ editable(doc.querySelector('.hero h1'),site,'artist')
+ const rows=site.sections.filter(x=>!x.hidden)
+ doc.querySelectorAll('.story').forEach((a,i)=>{
+ let x=rows[i];if(!x)return
+ editable(a.querySelector('h2'),x,'title');editable(a.querySelector('p'),x,'body')
+ let img=a.querySelector('img')
+ if(img)img.onclick=()=>{let url=prompt('HTTPS 이미지 주소',x.image);if(url?.startsWith('https://')){checkpoint();x.image=url;img.src=url}}
+ })
+ })
+ watch.observe(doc.body,{subtree:true,childList:true})
+ f.contentWindow.postMessage({preview:site},location.origin)
+ }
  for(let [s,w] of [['PC','100%'],['태블릿','768'],['모바일','390']])btn(row,s,()=>f.width=w)
  }
  if(name==='운영 도구'){
